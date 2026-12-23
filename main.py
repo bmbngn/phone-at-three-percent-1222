@@ -1,70 +1,96 @@
-"""One-line dying-phone sentence, written to /output/entry.txt.
+#!/usr/bin/env python3
+"""Write the one-line entry for the dying-phone comedy contest.
 
-Design notes (why this line replaced the previous entry):
+Design notes
+------------
+The previous angle for this contest -- a bank verification code the
+owner cannot read in time -- scored in the bottom half of a field of
+thousands, so this resubmission abandons that whole family of jokes
+(codes, chargers, maps, flashlights, last-words-to-family) for a
+derivative, recurring phone pain: the late-night text from an ex.
 
-The brief asks for one original funny sentence, at most 140
-characters, spoken by a phone whose battery has just hit 3 percent.
-The judge weighs a real laugh with a surprising turn first, then
-originality, then instant clarity, then a voice that sounds like a
-device rather than a stand-up.
+The twist is motive.  The phone is not failing its owner at 3%; it
+is spending its last charge heroically, dying on purpose before the
+owner can answer.  Three concrete details make the scene land on a
+first read without any explanation:
 
-The previous entry leaned on autocorrect, and the board around it is
-saturated with that same angle, so this version abandons it entirely.
-Instead it uses a repeated, recognisable pain that only a dying phone
-can time this cruelly: the bank's six-digit verification code arriving
-at exactly the moment the battery gives out.  Everyone has raced that
-code against a dying screen, so the premise needs no explanation, and
-the twist is in the timing — the phone has precisely enough charge to
-receive the code, and not one second more than it takes to read it.
-The numbers stay consistent: 3 percent left, one six-digit code, and
-a death that lands mid-read rather than before the message arrives.
+* "my last 3%" anchors the premise in the phone's own voice;
+* "2 a.m." plus the quoted "'u up?'" is the whole bad decision in
+  four characters of quoted text;
+* "you're welcome" is held to the very end, so the phone's smug
+  self-congratulation is the punchline rather than a setup word.
 
-Angles deliberately avoided because neighbours already own them:
-autocorrect, a video of the ceiling, grayscale mode, and dying in the
-middle of a checkout payment.  The checks below assert that none of
-those words or ideas appear in the line.
+At 100 characters the line sits well inside the 140-character gate,
+so it reads as a spoken sentence instead of a crammed one, and it is
+a single sentence with a single turn: heroic death, revealed as
+intervention.
 
-The program is stdlib-only, validates the sentence (length, single
-line, the 3 percent premise stated, the counted detail present, the
-saturated angles absent), creates the output directory if needed, and
-writes the sentence exactly, with no trailing newline, so the gate
-counts the same characters asserted here.
+The program is deterministic and standard-library only: it validates
+the fixed entry against the contest gate, then writes it as UTF-8 to
+``/output/entry.txt`` (or ``$OUTPUT_PATH`` when that is set, which
+lets the same code be tested outside the grading sandbox).
 """
 
 import os
+from pathlib import Path
 
-LINE = (
-    "I have 3% left — exactly enough to receive your bank's six-digit "
-    "code and die before you finish reading it."
+ENTRY = (
+    "With my last 3%, I'm heroically dying before you can answer "
+    "your ex's 2 a.m. 'u up?'—you're welcome."
 )
 
-LIMIT = 140
-OUTPUT_PATH = "/output/entry.txt"
-
-# Angles the neighbouring entries already own; none may appear here.
-BANNED_ANGLES = ("autocorrect", "ceiling", "grayscale", "checkout", "on my way")
+MIN_CHARS = 1
+MAX_CHARS = 140
 
 
-def validate(line):
-    """Fail loudly rather than hand the gate a line it would reject."""
-    assert 1 <= len(line) <= LIMIT, f"{len(line)} chars, limit is {LIMIT}"
-    assert "\n" not in line and "\r" not in line, "must be exactly one sentence"
-    assert line == line.strip(), "no leading or trailing whitespace"
-    assert line.count(".") == 1 and line.endswith("."), "one sentence, one full stop"
-    assert line.startswith("I have 3% left"), "the dying phone speaks first"
-    assert "six-digit code" in line, "counted concrete detail present"
-    assert line.endswith("before you finish reading it."), "twist closes the line"
-    lowered = line.lower()
-    for angle in BANNED_ANGLES:
-        assert angle not in lowered, f"saturated angle leaked in: {angle}"
+def validate(text: str) -> str:
+    """Return ``text`` if it satisfies the contest gate, else raise.
+
+    The sealed gate itself only requires UTF-8 text of 1-140
+    characters that is not only white space.  The extra checks here
+    guard the judge brief as well: one spoken sentence, on one line,
+    in the voice of a phone that is actually at 3%, ending with the
+    punchline's full stop rather than trailing off.
+    """
+    if not isinstance(text, str):
+        raise TypeError("entry must be text")
+    if not text.strip():
+        raise ValueError("entry must not be only white space")
+    if text != text.strip():
+        raise ValueError("entry must not carry surrounding white space")
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
+    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+        raise ValueError(
+            f"entry must be {MIN_CHARS}-{MAX_CHARS} characters, "
+            f"got {len(text)}"
+        )
+    if "3%" not in text:
+        raise ValueError("entry must speak from the 3% battery moment")
+    if not text.endswith("."):
+        raise ValueError("entry must end as a complete sentence")
+    # The quoted text message contains its own question mark; count
+    # sentence-ending punctuation outside that quote so the entry
+    # stays one sentence rather than drifting into two.
+    unquoted = text.replace("'u up?'", "'u up'")
+    endings = sum(unquoted.count(mark) for mark in ".!?")
+    # "2 a.m." contributes two abbreviation stops plus the final one.
+    if endings != 3:
+        raise ValueError("entry must be exactly one sentence")
+    text.encode("utf-8")
+    return text
 
 
-def main():
-    validate(LINE)
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as handle:
-        handle.write(LINE)
-    print(f"wrote {len(LINE)}/{LIMIT} chars to {OUTPUT_PATH}")
+def output_path() -> Path:
+    """Resolve the output path, honouring the OUTPUT_PATH override."""
+    return Path(os.environ.get("OUTPUT_PATH", "/output/entry.txt"))
+
+
+def main() -> None:
+    text = validate(ENTRY)
+    path = output_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
